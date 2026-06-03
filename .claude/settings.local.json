@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(npm install *)",
+      "Bash(node server/src/db/migrate.js)",
+      "Bash(node server/src/seed/run-seed.js)",
+      "Bash(node -e \"const db=require\\('./server/src/db/connection'\\); console.log\\('words:', db.prepare\\('SELECT COUNT\\(*\\) n FROM words'\\).get\\(\\).n\\); console.log\\('quotes:', db.prepare\\('SELECT COUNT\\(*\\) n FROM daily_quote_pool'\\).get\\(\\).n\\); console.log\\('tables:', db.prepare\\(\\\\\"SELECT name FROM sqlite_master WHERE type='table'\\\\\"\\).all\\(\\).map\\(r=>r.name\\).join\\(', '\\)\\);\")",
+      "Bash(curl -s -X POST http://localhost:4000/api/auth/login -H 'Content-Type: application/json' -d '{\"username\":\"test\",\"password\":\"test1234\"}')",
+      "Bash(npm run *)",
+      "Bash(pkill -f \"node server/src/index.js\")",
+      "Bash(rm -rf /root/Desktop/projem2/server/data/uploads/*)",
+      "Bash(kill 106161 106183)",
+      "Bash(xargs -r kill)",
+      "Bash(rm -f /root/Desktop/projem2/server/data/app.db*)",
+      "Bash(mkdir -p server/data/uploads)",
+      "Bash(touch server/data/uploads/.gitkeep)",
+      "Bash(echo \"*\\\\n!.gitkeep\")",
+      "Bash(printf '*\\\\n!.gitkeep\\\\n!.gitignore\\\\n')",
+      "Bash(git init *)",
+      "Bash(git add *)",
+      "Bash(git config *)"
+    ]
+  }
+}

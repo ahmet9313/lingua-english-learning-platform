@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.log
+
+# Runtime data (DB + uploads)
+server/data/app.db
+server/data/app.db-shm
+server/data/app.db-wal
+server/data/uploads/
+
+# OS
+.DS_Store
+Thumbs.db
