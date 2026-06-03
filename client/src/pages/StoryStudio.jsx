@@ -24,6 +24,20 @@ function sentenceOf(text, selected) {
   return sentences.find((s) => s.includes(selected)) || text;
 }
 
+// Gövdenin başındaki başlık satırını çıkar (başlık zaten ayrı gösteriliyor).
+function stripTitle(body, title) {
+  const lines = String(body || '').split('\n');
+  let i = 0;
+  while (i < lines.length && !lines[i].trim()) i++;
+  if (i < lines.length) {
+    const firstClean = lines[i].replace(/^#+\s*/, '').replace(/[*_#]/g, '').trim();
+    if (title && firstClean.toLowerCase() === title.trim().toLowerCase()) {
+      lines.splice(0, i + 1);
+    }
+  }
+  return lines.join('\n').replace(/^[\s\n]+/, '');
+}
+
 // Birleşik sayfa: AI hikaye üret → aynı hikaye (baloncuklu, orijinal korunur)
 // üzerinde öğretmenle çeviri alıştırması. Ayrı "İngilizce Metin" kutusu yok.
 export default function StoryStudio() {
@@ -82,7 +96,10 @@ export default function StoryStudio() {
     }
   };
 
-  const onSelect = (text) => setSel({ text, sentence: sentenceOf(story?.body, text) });
+  // Gösterilen gövde: başlıksız, orijinal satır/paragraf yapısı korunur.
+  const displayBody = story ? stripTitle(story.body, story.title) : '';
+
+  const onSelect = (text) => setSel({ text, sentence: sentenceOf(displayBody, text) });
 
   const Chip = ({ active, onClick, children }) => (
     <button
@@ -158,7 +175,7 @@ export default function StoryStudio() {
 
           {/* KAYNAK: baloncuklu, seçilebilir, orijinal görünüm korunur */}
           <div className="p-4">
-            <WordCanvas key={story.id + mode} text={story.body} mode={mode} onSelect={onSelect} />
+            <WordCanvas key={story.id + mode} text={displayBody} mode={mode} onSelect={onSelect} />
           </div>
 
           {/* ÇEVİRİ ALIŞTIRMASI */}

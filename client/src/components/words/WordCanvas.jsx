@@ -1,25 +1,17 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import clsx from 'clsx';
 import { useWordSelection } from '../../hooks/useWordSelection';
 import { STATUS_BUBBLE, STATUS_TEXT, normalizeLemma } from '../../lib/wordStatus';
 import { vocabApi } from '../../api/endpoints';
 
-// Reusable drag-to-select word surface. mode: 'bubble' | 'text'. Always supports
-// both — text view is preserved everywhere. Colors words by learning status.
-// onSelect(text, indices) opens the analysis modal.
+// Reusable drag-to-select word surface. mode: 'bubble' | 'text'.
+// ORİJİNAL METİN GÖRÜNÜMÜ KORUNUR: satır sonları ve paragraflar olduğu gibi
+// render edilir; her kelime ayrıca seçilebilir. Renkler öğrenme durumuna göre.
 export default function WordCanvas({ text, mode = 'bubble', onSelect, statusMap: externalStatusMap }) {
   const [statusMap, setStatusMap] = useState(externalStatusMap || {});
+  const { words, activeIndices, onPointerDown, onPointerEnter, onTouchMove } = useWordSelection(text, onSelect);
 
-  const handleSelect = useCallback(
-    (selectedText, indices) => {
-      if (onSelect) onSelect(selectedText, indices);
-    },
-    [onSelect]
-  );
-
-  const { words, activeIndices, onPointerDown, onPointerEnter, onTouchMove } = useWordSelection(text, handleSelect);
-
-  // Load status colors for the words (unless provided by parent)
+  // Status renklerini yükle (parent vermediyse)
   useEffect(() => {
     if (externalStatusMap) {
       setStatusMap(externalStatusMap);
@@ -37,35 +29,26 @@ export default function WordCanvas({ text, mode = 'bubble', onSelect, statusMap:
     };
   }, [text, words, externalStatusMap]);
 
+  // Metni satırlara böl; her satırdaki kelimelere GLOBAL index ver.
+  // Bu index sırası useWordSelection'ın `words` dizisiyle birebir aynıdır
+  // (ikisi de boşluğa göre bölüp boşları atar) → seçim metni doğru eşleşir.
+  const lines = useMemo(() => {
+    const out = [];
+    let idx = 0;
+    for (const raw of String(text || '').split('\n')) {
+      const lineWords = raw.split(/\s+/).filter(Boolean);
+      out.push(lineWords.map((w) => ({ word: w, index: idx++ })));
+    }
+    return out;
+  }, [text]);
+
   const statusOf = (word) => statusMap[normalizeLemma(word)] || 'unseen';
 
-  if (mode === 'text') {
-    return (
-      <div className="leading-loose select-none touch-none text-base md:text-lg" onTouchMove={onTouchMove}>
-        {words.map((word, i) => (
-          <span
-            key={i}
-            data-index={i}
-            onMouseDown={() => onPointerDown(i)}
-            onMouseEnter={() => onPointerEnter(i)}
-            onTouchStart={() => onPointerDown(i)}
-            className={clsx(
-              'cursor-pointer rounded px-0.5 transition-colors',
-              activeIndices.includes(i) ? 'bg-indigo-600 text-white' : STATUS_TEXT[statusOf(word)],
-              !activeIndices.includes(i) && 'hover:bg-indigo-100 dark:hover:bg-indigo-900/40'
-            )}
-          >
-            {word}{' '}
-          </span>
-        ))}
-      </div>
-    );
-  }
-
-  // bubble mode
-  return (
-    <div className="flex flex-wrap gap-1 select-none touch-none" onTouchMove={onTouchMove}>
-      {words.map((word, i) => (
+  const wordSpan = (item) => {
+    const i = item.index;
+    const selected = activeIndices.includes(i);
+    if (mode === 'text') {
+      return (
         <span
           key={i}
           data-index={i}
@@ -73,13 +56,61 @@ export default function WordCanvas({ text, mode = 'bubble', onSelect, statusMap:
           onMouseEnter={() => onPointerEnter(i)}
           onTouchStart={() => onPointerDown(i)}
           className={clsx(
-            'text-sm md:text-base font-medium cursor-pointer rounded-md px-1.5 py-0.5 transition-colors',
-            activeIndices.includes(i) ? 'bg-indigo-600 text-white shadow-sm' : STATUS_BUBBLE[statusOf(word)]
+            'cursor-pointer rounded px-0.5 transition-colors',
+            selected ? 'bg-indigo-600 text-white' : STATUS_TEXT[statusOf(item.word)],
+            !selected && 'hover:bg-indigo-100 dark:hover:bg-indigo-900/40'
           )}
         >
-          {word}
+          {item.word}{' '}
         </span>
-      ))}
+      );
+    }
+    return (
+      <span
+        key={i}
+        data-index={i}
+        onMouseDown={() => onPointerDown(i)}
+        onMouseEnter={() => onPointerEnter(i)}
+        onTouchStart={() => onPointerDown(i)}
+        className={clsx(
+          'text-sm md:text-base font-medium cursor-pointer rounded-md px-1.5 py-0.5 transition-colors',
+          selected ? 'bg-indigo-600 text-white shadow-sm' : STATUS_BUBBLE[statusOf(item.word)]
+        )}
+      >
+        {item.word}
+      </span>
+    );
+  };
+
+  if (mode === 'text') {
+    // Paragraf/satır yapısı korunur. Boş satır → paragraf boşluğu.
+    return (
+      <div className="select-none touch-none text-base md:text-lg leading-relaxed" onTouchMove={onTouchMove}>
+        {lines.map((items, li) =>
+          items.length === 0 ? (
+            <div key={li} className="h-3" />
+          ) : (
+            <p key={li} className="mb-2 last:mb-0">
+              {items.map(wordSpan)}
+            </p>
+          )
+        )}
+      </div>
+    );
+  }
+
+  // bubble mode — her satır kendi satırında (flex-wrap); boş satır → boşluk
+  return (
+    <div className="select-none touch-none space-y-1.5" onTouchMove={onTouchMove}>
+      {lines.map((items, li) =>
+        items.length === 0 ? (
+          <div key={li} className="h-2" />
+        ) : (
+          <div key={li} className="flex flex-wrap gap-1">
+            {items.map(wordSpan)}
+          </div>
+        )
+      )}
     </div>
   );
 }

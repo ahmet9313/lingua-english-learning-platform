@@ -42,7 +42,9 @@ function storyPrompt({ cefr, length, seed }) {
       `Length: ${LENGTH_GUIDE[length] || LENGTH_GUIDE.short}.\n` +
       `Loose theme to inspire you (vary it freely): "${topic}".\n` +
       `Variation token: ${seed}. Make this story clearly different from any previous one.\n` +
-      `Start with a short title line, then the story.`,
+      `Start with a short title on its own line, then a blank line, then the story. ` +
+      `For medium/long stories, separate paragraphs with a blank line for readability. ` +
+      `Do NOT use markdown headings or asterisks.`,
     topic,
   };
 }
