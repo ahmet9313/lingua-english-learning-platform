@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import Button from '../../components/common/Button';
 import LibraryCard from '../../components/common/LibraryCard';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import RenameDialog from '../../components/common/RenameDialog';
 import { SearchBar, EmptyState, CenterSpinner } from '../../components/common/misc';
 import { mangaApi } from '../../api/endpoints';
 import { useI18n } from '../../i18n';
@@ -15,6 +16,7 @@ export default function MangaLibrary() {
   const navigate = useNavigate();
   const [q, setQ] = useState('');
   const [toDelete, setToDelete] = useState(null);
+  const [toRename, setToRename] = useState(null);
 
   const { data, isLoading } = useQuery({ queryKey: ['manga', q], queryFn: () => mangaApi.list(q) });
 
@@ -53,11 +55,22 @@ export default function MangaLibrary() {
               meta={`${s.page_count} ${t('manga.page').toLowerCase()}`}
               progress={s.save_progress}
               onOpen={() => navigate(`/manga/${s.id}`)}
+              onRename={() => setToRename(s)}
               onDelete={() => setToDelete(s)}
             />
           ))}
         </div>
       )}
+
+      <RenameDialog
+        open={!!toRename}
+        initialValue={toRename?.name || ''}
+        onClose={() => setToRename(null)}
+        onSave={async (name) => {
+          await mangaApi.update(toRename.id, { name });
+          qc.invalidateQueries({ queryKey: ['manga'] });
+        }}
+      />
 
       <ConfirmDialog
         open={!!toDelete}

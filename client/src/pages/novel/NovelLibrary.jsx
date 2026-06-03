@@ -6,6 +6,7 @@ import Button from '../../components/common/Button';
 import Modal from '../../components/common/Modal';
 import LibraryCard from '../../components/common/LibraryCard';
 import ConfirmDialog from '../../components/common/ConfirmDialog';
+import RenameDialog from '../../components/common/RenameDialog';
 import ProgressBar from '../../components/progress/ProgressBar';
 import { EmptyState, CenterSpinner } from '../../components/common/misc';
 import { novelsApi } from '../../api/endpoints';
@@ -16,6 +17,7 @@ export default function NovelLibrary() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [toDelete, setToDelete] = useState(null);
+  const [toRename, setToRename] = useState(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [pasteTitle, setPasteTitle] = useState('');
@@ -85,6 +87,7 @@ export default function NovelLibrary() {
               title={n.title}
               meta={`${n.part_count} ${t('novels.part').toLowerCase()} · ${n.source_format}`}
               onOpen={() => navigate(`/novels/${n.id}`)}
+              onRename={() => setToRename(n)}
               onDelete={() => setToDelete(n)}
             />
           ))}
@@ -109,6 +112,16 @@ export default function NovelLibrary() {
           {t('common.create')}
         </Button>
       </Modal>
+
+      <RenameDialog
+        open={!!toRename}
+        initialValue={toRename?.title || ''}
+        onClose={() => setToRename(null)}
+        onSave={async (title) => {
+          await novelsApi.update(toRename.id, { title });
+          qc.invalidateQueries({ queryKey: ['novels'] });
+        }}
+      />
 
       <ConfirmDialog
         open={!!toDelete}
