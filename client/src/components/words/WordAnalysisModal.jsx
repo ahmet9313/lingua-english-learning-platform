@@ -6,6 +6,7 @@ import Button from '../common/Button';
 import TTSButton from '../tts/TTSButton';
 import { CenterSpinner } from '../common/misc';
 import { translateApi, vocabApi } from '../../api/endpoints';
+import { normalizeLemma } from '../../lib/wordStatus';
 import { useI18n } from '../../i18n';
 
 // Central word/phrase analysis: quick translate, dictionary, detailed AI + save.
@@ -75,6 +76,10 @@ export default function WordAnalysisModal({ open, onClose, text, sentence, sourc
     };
     const r = await vocabApi.save(payload);
     setSaved(true);
+    // Tüm WordCanvas'lara anında renk güncellemesi için yayın yap.
+    window.dispatchEvent(
+      new CustomEvent('lingua:wordStatus', { detail: { lemma: normalizeLemma(text), status } })
+    );
     if (onSaved) onSaved(r.item);
   };
 

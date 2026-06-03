@@ -61,6 +61,8 @@ export function useWordSelection(text, onSelect) {
     if (indices.length && onSelect) {
       onSelect(indices.map((i) => words[i]).join(' '), indices);
     }
+    // Seçim tetiklendikten sonra mavi vurguyu temizle (modalda kelime zaten görünüyor).
+    setActiveIndices([]);
   }, [words, onSelect]);
 
   useEffect(() => {

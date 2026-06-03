@@ -42,6 +42,17 @@ export default function WordCanvas({ text, mode = 'bubble', onSelect, statusMap:
     return out;
   }, [text]);
 
+  // Bir kelime kaydedilince/işaretlenince anında rengini güncelle (sayfa yenilemeden).
+  useEffect(() => {
+    const handler = (e) => {
+      const { lemma, status } = e.detail || {};
+      if (!lemma) return;
+      setStatusMap((prev) => (prev[lemma] === status ? prev : { ...prev, [lemma]: status }));
+    };
+    window.addEventListener('lingua:wordStatus', handler);
+    return () => window.removeEventListener('lingua:wordStatus', handler);
+  }, []);
+
   const statusOf = (word) => statusMap[normalizeLemma(word)] || 'unseen';
 
   const wordSpan = (item) => {
