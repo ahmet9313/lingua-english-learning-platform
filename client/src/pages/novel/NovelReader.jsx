@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, BookOpen, Languages, Sparkles, Settings2,
+  ArrowLeft, ChevronLeft, ChevronRight, BookOpen, Languages, Sparkles, Settings2, LayoutGrid, Type,
 } from 'lucide-react';
 import Button from '../../components/common/Button';
 import ProgressBar from '../../components/progress/ProgressBar';
@@ -23,6 +23,7 @@ export default function NovelReader() {
   const [parts, setParts] = useState([]);
   const [partIdx, setPartIdx] = useState(0);
   const [mode, setMode] = useState('read'); // read | translate
+  const [viewMode, setViewMode] = useState('text'); // bubble | text — orijinal görünüm korunur
   const [blocks, setBlocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -132,6 +133,15 @@ export default function NovelReader() {
               <Languages className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{t('novels.translateMode')}</span>
             </button>
           </div>
+          {/* baloncuk/metin görünüm geçişi — orijinal görünüm korunur */}
+          <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
+            <button onClick={() => setViewMode('bubble')} className={`p-1.5 rounded ${viewMode === 'bubble' ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`} title={t('words.bubbleMode')}>
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button onClick={() => setViewMode('text')} className={`p-1.5 rounded ${viewMode === 'text' ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`} title={t('words.textMode')}>
+              <Type className="w-4 h-4" />
+            </button>
+          </div>
           <button onClick={() => setSettingsOpen(true)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
             <Settings2 className="w-4 h-4" />
           </button>
@@ -165,8 +175,8 @@ export default function NovelReader() {
               <div className="flex justify-end">
                 <TTSButton text={part.text} />
               </div>
-              {/* read mode: selecting words works via WordCanvas in text mode */}
-              <WordCanvas key={part.id} text={part.text} mode="text" onSelect={(text) => setSel({ text, sentence: part.text.slice(0, 200) })} />
+              {/* Orijinal metin görünümü korunur (paragraflar) — baloncuk/metin seçilebilir */}
+              <WordCanvas key={part.id + viewMode} text={part.text} mode={viewMode} onSelect={(text) => setSel({ text, sentence: part.text.slice(0, 200) })} />
             </div>
           ) : (
             <div className="space-y-3">
@@ -179,7 +189,7 @@ export default function NovelReader() {
                   <div key={b.id} className="bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200 dark:border-slate-700">
                     <div className="flex justify-between items-start gap-2">
                       <div className="flex-1">
-                        <WordCanvas key={b.source_text} text={b.source_text} mode="text" onSelect={(text) => setSel({ text, sentence: b.source_text })} />
+                        <WordCanvas key={b.source_text + viewMode} text={b.source_text} mode={viewMode} onSelect={(text) => setSel({ text, sentence: b.source_text })} />
                       </div>
                       <TTSButton text={b.translated_text} size="sm" />
                     </div>
