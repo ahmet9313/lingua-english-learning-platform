@@ -8,8 +8,7 @@ import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
-import StoryGenerator from './pages/StoryGenerator';
-import Assistant from './pages/Assistant';
+import StoryStudio from './pages/StoryStudio';
 import MangaLibrary from './pages/manga/MangaLibrary';
 import MangaWorkspace from './pages/manga/MangaWorkspace';
 import NovelLibrary from './pages/novel/NovelLibrary';
@@ -42,8 +41,8 @@ export default function App() {
         }
       >
         <Route path="/" element={<Dashboard />} />
-        <Route path="/stories" element={<StoryGenerator />} />
-        <Route path="/assistant" element={<Assistant />} />
+        <Route path="/stories" element={<StoryStudio />} />
+        <Route path="/assistant" element={<Navigate to="/stories" replace />} />
         <Route path="/manga" element={<MangaLibrary />} />
         <Route path="/manga/:id" element={<MangaWorkspace />} />
         <Route path="/novels" element={<NovelLibrary />} />
@@ -66,8 +65,7 @@ function LayoutTitleSwitch() {
   const { pathname } = useLocation();
   const map = {
     '/': 'dashboard',
-    '/stories': 'stories',
-    '/assistant': 'assistant',
+    '/stories': 'studio',
     '/manga': 'manga',
     '/novels': 'novels',
     '/saved': 'saved',

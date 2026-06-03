@@ -2,6 +2,7 @@
   "app": { "name": "Lingua", "tagline": "İngilizce Öğrenme Platformu" },
   "nav": {
     "dashboard": "Anasayfa",
+    "studio": "Hikaye & Asistan",
     "stories": "Hikaye Üret",
     "assistant": "Dil Asistanı",
     "manga": "Manga Çeviri",
@@ -61,6 +62,11 @@
     "storiesGenerated": "Üretilen Hikaye",
     "studyTime": "Çalışma (dk)",
     "loginStreak": "Giriş Serisi (gün)"
+  },
+  "studio": {
+    "title": "Hikaye & Dil Asistanı",
+    "subtitle": "Bir hikaye üret, sonra aynı hikaye üzerinde çeviri alıştırması yap",
+    "sourcePlaceholder": "Üretilen hikaye buraya gelir veya kendi metnini yapıştır..."
   },
   "stories": {
     "title": "AI Hikaye Üretici",

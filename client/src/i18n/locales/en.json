@@ -2,6 +2,7 @@
   "app": { "name": "Lingua", "tagline": "English Learning Platform" },
   "nav": {
     "dashboard": "Home",
+    "studio": "Story & Assistant",
     "stories": "Story Generator",
     "assistant": "Language Assistant",
     "manga": "Manga Translate",
@@ -61,6 +62,11 @@
     "storiesGenerated": "Stories Generated",
     "studyTime": "Study (min)",
     "loginStreak": "Login Streak (days)"
+  },
+  "studio": {
+    "title": "Story & Language Assistant",
+    "subtitle": "Generate a story, then practice translating that same story",
+    "sourcePlaceholder": "The generated story appears here, or paste your own text..."
   },
   "stories": {
     "title": "AI Story Generator",

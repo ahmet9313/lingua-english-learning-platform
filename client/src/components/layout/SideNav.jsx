@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
-  Home, BookText, GraduationCap, Image, BookOpen, Bookmark, ListChecks, Dumbbell, User, Sparkles, X,
+  Home, BookText, Image, BookOpen, Bookmark, ListChecks, Dumbbell, User, Sparkles, X,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useI18n } from '../../i18n';
@@ -8,8 +8,7 @@ import { useUI } from '../../context/UIContext';
 
 const ITEMS = [
   { to: '/', key: 'dashboard', icon: Home, end: true },
-  { to: '/stories', key: 'stories', icon: BookText },
-  { to: '/assistant', key: 'assistant', icon: GraduationCap },
+  { to: '/stories', key: 'studio', icon: BookText },
   { to: '/manga', key: 'manga', icon: Image },
   { to: '/novels', key: 'novels', icon: BookOpen },
   { to: '/saved', key: 'saved', icon: Bookmark },
