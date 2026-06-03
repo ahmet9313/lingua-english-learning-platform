@@ -20,6 +20,7 @@ function publicUser(u) {
     tts_pref: u.tts_pref,
     tts_voice: u.tts_voice,
     translate_pref: u.translate_pref,
+    word_view: u.word_view,
   };
 }
 

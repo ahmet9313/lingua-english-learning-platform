@@ -95,6 +95,8 @@
     "uploadImages": "Upload Images",
     "extractText": "Extract Text from Page",
     "translateAll": "Translate All",
+    "exportTxt": "Export TXT",
+    "translateBlock": "Translate",
     "page": "Page",
     "block": "Block",
     "addBlock": "Add Block",
@@ -159,6 +161,7 @@
     "ttsPref": "Text-to-Speech",
     "ttsVoice": "Voice",
     "translatePref": "Quick Translation Service",
+    "wordView": "Default Word View",
     "light": "Light",
     "dark": "Dark",
     "system": "System"

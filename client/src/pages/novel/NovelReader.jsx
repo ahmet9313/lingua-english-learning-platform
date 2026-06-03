@@ -12,18 +12,20 @@ import Modal from '../../components/common/Modal';
 import { CenterSpinner } from '../../components/common/misc';
 import { novelsApi } from '../../api/endpoints';
 import { streamSSE } from '../../api/http';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 
 export default function NovelReader() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useI18n();
+  const { user } = useAuth();
 
   const [novel, setNovel] = useState(null);
   const [parts, setParts] = useState([]);
   const [partIdx, setPartIdx] = useState(0);
   const [mode, setMode] = useState('read'); // read | translate
-  const [viewMode, setViewMode] = useState('text'); // bubble | text — orijinal görünüm korunur
+  const [viewMode, setViewMode] = useState(user?.word_view || 'text'); // bubble | text — orijinal görünüm korunur
   const [blocks, setBlocks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

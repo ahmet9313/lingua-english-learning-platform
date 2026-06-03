@@ -227,6 +227,56 @@ router.get(
   })
 );
 
+// ---- Tek blok AI çeviri (her kutu için ayrı buton) ----
+router.post(
+  '/blocks/:id/translate',
+  asyncH(async (req, res) => {
+    const block = db
+      .prepare(
+        `SELECT mb.*, ms.user_id, mp.series_id FROM manga_blocks mb
+         JOIN manga_pages mp ON mp.id = mb.page_id
+         JOIN manga_series ms ON ms.id = mp.series_id WHERE mb.id = ?`
+      )
+      .get(Number(req.params.id));
+    if (!block || block.user_id !== req.user.id) return res.status(404).json({ error: 'Bulunamadı' });
+    if (!block.source_text || !block.source_text.trim()) return res.status(400).json({ error: 'Boş metin' });
+
+    const cred = requireAIKey(req.user.id);
+    const p = blockTranslatePrompt([block.source_text]);
+    const raw = await callAI({ ...cred, system: p.system, prompt: p.prompt, json: true, temperature: 0.5 });
+    const arr = parseJsonLoose(raw);
+    const translated = String(Array.isArray(arr) ? arr[0] : raw || '').trim();
+
+    db.prepare("UPDATE manga_blocks SET translated_text = ?, updated_at = datetime('now') WHERE id = ?").run(
+      translated,
+      block.id
+    );
+    recomputeProgress(block.series_id);
+    logActivity(req.user.id, 'translation_done');
+    res.json({ translated_text: translated });
+  })
+);
+
+// ---- TXT dışa aktarma (Orijinal / Çeviri formatı) ----
+router.get(
+  '/series/:id/export',
+  asyncH(async (req, res) => {
+    const series = ownSeries(req.params.id, req.user.id);
+    if (!series) return res.status(404).json({ error: 'Bulunamadı' });
+    const pages = db.prepare('SELECT * FROM manga_pages WHERE series_id = ? ORDER BY page_index').all(series.id);
+    let out = '';
+    pages.forEach((page, idx) => {
+      out += `---- ${idx + 1}. Sayfa ----\n\n`;
+      const blocks = db.prepare('SELECT * FROM manga_blocks WHERE page_id = ? ORDER BY block_index').all(page.id);
+      blocks.forEach((b) => {
+        if (b.source_text && b.source_text.trim()) out += `Orijinal: ${b.source_text}\n`;
+        out += `Çeviri: ${b.translated_text || ''}\n\n`;
+      });
+    });
+    res.json({ text: out, filename: `${series.name.replace(/[^\w\-]+/g, '_')}.txt` });
+  })
+);
+
 // ---- Block CRUD / reorder ----
 router.patch(
   '/blocks/:id',

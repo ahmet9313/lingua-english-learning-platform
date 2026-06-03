@@ -11,6 +11,7 @@ import TTSButton from '../components/tts/TTSButton';
 import { CefrBadge, EmptyState } from '../components/common/misc';
 import { storiesApi, assistantApi } from '../api/endpoints';
 import { CEFR_LEVELS, STORY_LENGTHS } from '../lib/cefr';
+import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../i18n';
 
 const TEACHERS = [
@@ -42,12 +43,13 @@ function stripTitle(body, title) {
 // üzerinde öğretmenle çeviri alıştırması. Ayrı "İngilizce Metin" kutusu yok.
 export default function StoryStudio() {
   const { t, lang } = useI18n();
+  const { user } = useAuth();
   const qc = useQueryClient();
 
   const [cefr, setCefr] = useState('b1');
   const [length, setLength] = useState('short');
   const [story, setStory] = useState(null);
-  const [mode, setMode] = useState('bubble');
+  const [mode, setMode] = useState(user?.word_view || 'bubble');
   const [genBusy, setGenBusy] = useState(false);
   const [sel, setSel] = useState(null);
 

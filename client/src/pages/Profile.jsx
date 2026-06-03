@@ -178,6 +178,12 @@ export default function Profile() {
               <option value="google">Google</option>
             </select>
           </Field>
+          <Field label={t('profile.wordView')}>
+            <select defaultValue={user?.word_view || 'bubble'} onChange={(e) => setPref({ word_view: e.target.value })} className="select">
+              <option value="bubble">{t('words.bubbleMode')}</option>
+              <option value="text">{t('words.textMode')}</option>
+            </select>
+          </Field>
         </div>
       </section>
       <style>{`.select{width:100%;padding:0.5rem 0.75rem;border-radius:0.5rem;background:transparent;border:1px solid rgb(203 213 225 / 1);outline:none}.dark .select{border-color:rgb(51 65 85)}`}</style>

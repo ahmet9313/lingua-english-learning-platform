@@ -20,7 +20,7 @@ router.get(
   })
 );
 
-const ALLOWED = ['ui_language', 'theme', 'tts_pref', 'tts_voice', 'translate_pref', 'email'];
+const ALLOWED = ['ui_language', 'theme', 'tts_pref', 'tts_voice', 'translate_pref', 'word_view', 'email'];
 router.patch(
   '/',
   asyncH(async (req, res) => {

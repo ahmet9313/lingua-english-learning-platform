@@ -95,6 +95,8 @@
     "uploadImages": "Resim Yükle",
     "extractText": "Sayfadan Metinleri Çıkar",
     "translateAll": "Tümünü Çevir",
+    "exportTxt": "TXT Dışa Aktar",
+    "translateBlock": "Çevir",
     "page": "Sayfa",
     "block": "Blok",
     "addBlock": "Yeni Blok",
@@ -159,6 +161,7 @@
     "ttsPref": "Sesli Okuma",
     "ttsVoice": "Ses",
     "translatePref": "Hızlı Çeviri Servisi",
+    "wordView": "Varsayılan Kelime Görünümü",
     "light": "Açık",
     "dark": "Koyu",
     "system": "Sistem"

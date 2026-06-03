@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ChevronLeft, ChevronRight, Upload, Wand2, Sparkles, Plus, ArrowLeft,
-  PanelLeft, PanelRight, PanelTop, PanelBottom, Image as ImageIcon,
+  ChevronLeft, ChevronRight, Upload, Wand2, Plus, ArrowLeft, FileDown,
+  PanelLeft, PanelRight, PanelTop, PanelBottom, Image as ImageIcon, LayoutGrid, Type,
 } from 'lucide-react';
 import Button from '../../components/common/Button';
 import ProgressBar from '../../components/progress/ProgressBar';
@@ -12,8 +12,7 @@ import { CenterSpinner } from '../../components/common/misc';
 import { useSplitPane } from '../../hooks/useSplitPane';
 import { useAutoSave } from '../../hooks/useAutoSave';
 import { mangaApi } from '../../api/endpoints';
-import { streamSSE } from '../../api/http';
-import { useUI } from '../../context/UIContext';
+import { useAuth } from '../../context/AuthContext';
 import { useI18n } from '../../i18n';
 
 const LAYOUTS = [
@@ -27,7 +26,7 @@ export default function MangaWorkspace() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t } = useI18n();
-  const { focusMode } = useUI();
+  const { user } = useAuth();
 
   const [series, setSeries] = useState(null);
   const [pages, setPages] = useState([]);
@@ -37,10 +36,25 @@ export default function MangaWorkspace() {
   const [busy, setBusy] = useState('');
   const [progress, setProgress] = useState(null);
   const [sel, setSel] = useState(null);
-  const [direction, setDirection] = useState('left');
+  const [direction, setDirection] = useState('left'); // PC: left | right
+  const [mobileDir, setMobileDir] = useState('top'); // Telefon: top | bottom
+  const [viewMode, setViewMode] = useState(user?.word_view || 'bubble'); // baloncuk | metin
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
   const imageInputRef = useRef(null);
 
-  const isHorizontal = direction === 'left' || direction === 'right';
+  // PC ↔ telefon: yatay (sağ/sol) ↔ dikey (alt/üst) otomatik geçiş
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const handler = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  // Etkin yön: telefonda dikey (alt/üst), PC'de yatay (sağ/sol)
+  const effectiveDir = isMobile ? mobileDir : direction;
+  const isHorizontal = effectiveDir === 'left' || effectiveDir === 'right';
   const currentPage = pages[pageIdx];
 
   // ---- autosave (blocks + position + split) ----
@@ -50,8 +64,8 @@ export default function MangaWorkspace() {
 
   const { ratio, startDrag } = useSplitPane({
     initialRatio: series ? Math.round(series.split_ratio * 100) : 50,
-    direction,
-    onCommit: (r) => autosave({ split_ratio: r / 100, split_direction: direction, last_page_index: pageIdx }),
+    direction: effectiveDir,
+    onCommit: (r) => autosave({ split_ratio: r / 100, split_direction: effectiveDir, last_page_index: pageIdx }),
   });
 
   // ---- load series ----
@@ -61,7 +75,9 @@ export default function MangaWorkspace() {
       .then((r) => {
         setSeries(r.series);
         setPages(r.pages);
-        setDirection(r.series.split_direction || 'left');
+        const saved = r.series.split_direction || 'left';
+        if (saved === 'top' || saved === 'bottom') setMobileDir(saved);
+        else setDirection(saved);
         setPageIdx(Math.min(r.series.last_page_index || 0, Math.max(0, r.pages.length - 1)));
       })
       .catch(() => navigate('/manga'))
@@ -135,25 +151,37 @@ export default function MangaWorkspace() {
     }
   };
 
-  const translateAll = async () => {
-    if (!currentPage) return;
-    setBusy('translate');
-    setProgress({ value: 0, label: t('manga.translateAll') });
+  // Tek bir bloğu AI ile çevir (her kutunun kendi Çevir butonu).
+  const translateBlock = async (blockId) => {
     try {
-      await streamSSE(`/manga/pages/${currentPage.id}/translate`, (ev) => {
-        if (ev.type === 'progress') setProgress({ value: ev.percent, label: `${t('manga.translateAll')} ${ev.index}/${ev.total}` });
-        if (ev.type === 'done') setBlocks(ev.blocks);
-      });
+      const r = await mangaApi.translateBlock(blockId);
+      setBlocks((bs) => bs.map((b) => (b.id === blockId ? { ...b, translated_text: r.translated_text } : b)));
     } catch (e) {
       alert(e.message);
-    } finally {
-      setBusy('');
-      setProgress(null);
+    }
+  };
+
+  // TXT dışa aktar (Orijinal / Çeviri formatı)
+  const exportTxt = async () => {
+    try {
+      const r = await mangaApi.exportTxt(id);
+      const blob = new Blob([r.text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = r.filename || 'manga.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      alert(e.message);
     }
   };
 
   const changeDirection = (d) => {
-    setDirection(d);
+    if (d === 'top' || d === 'bottom') setMobileDir(d);
+    else setDirection(d);
     autosave({ split_direction: d });
   };
 
@@ -164,33 +192,27 @@ export default function MangaWorkspace() {
 
   if (loading) return <CenterSpinner />;
 
-  const flexDir = { left: 'flex-row', right: 'flex-row-reverse', top: 'flex-col', bottom: 'flex-col-reverse' }[direction];
+  const flexDir = { left: 'flex-row', right: 'flex-row-reverse', top: 'flex-col', bottom: 'flex-col-reverse' }[effectiveDir];
 
   // ---- translation panel ----
   const TranslationPanel = (
     <div className="flex flex-col h-full min-h-0 bg-slate-50 dark:bg-slate-900/40">
-      {!focusMode && (
-        <div className="p-2 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <button onClick={() => goPage(Math.max(0, pageIdx - 1))} disabled={pageIdx === 0} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <span className="text-xs font-bold">{t('manga.page')} {pages.length ? pageIdx + 1 : 0} / {pages.length}</span>
-            <button onClick={() => goPage(Math.min(pages.length - 1, pageIdx + 1))} disabled={pageIdx >= pages.length - 1} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30">
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="flex gap-1.5">
-            <Button size="sm" variant="secondary" className="flex-1" onClick={runOCR} disabled={!!busy || !currentPage}>
-              <Wand2 className={`w-3.5 h-3.5 ${busy === 'ocr' ? 'animate-spin' : ''}`} /> {t('manga.extractText')}
-            </Button>
-            <Button size="sm" className="flex-1" onClick={translateAll} disabled={!!busy || !blocks.length}>
-              <Sparkles className="w-3.5 h-3.5" /> {t('manga.translateAll')}
-            </Button>
-          </div>
-          {progress && <ProgressBar value={progress.value} label={progress.label} />}
+      {/* Sayfa navigasyonu + OCR — her zaman en üstte sabit (odak modunda da kaybolmaz) */}
+      <div className="shrink-0 p-2 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <button onClick={() => goPage(Math.max(0, pageIdx - 1))} disabled={pageIdx === 0} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <span className="text-xs font-bold">{t('manga.page')} {pages.length ? pageIdx + 1 : 0} / {pages.length}</span>
+          <button onClick={() => goPage(Math.min(pages.length - 1, pageIdx + 1))} disabled={pageIdx >= pages.length - 1} className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30">
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
-      )}
+        <Button size="sm" variant="secondary" className="w-full" onClick={runOCR} disabled={!!busy || !currentPage}>
+          <Wand2 className={`w-3.5 h-3.5 ${busy === 'ocr' ? 'animate-spin' : ''}`} /> {t('manga.extractText')}
+        </Button>
+        {progress && <ProgressBar value={progress.value} label={progress.label} />}
+      </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-2">
         {blocks.map((b, i) => (
@@ -199,10 +221,12 @@ export default function MangaWorkspace() {
             block={b}
             index={i}
             total={blocks.length}
+            viewMode={viewMode}
             onSelectWord={(text, sentence) => setSel({ text, sentence })}
             onChange={(patch) => updateBlockLocal(b.id, patch)}
             onMove={(dir) => moveBlock(b.id, dir)}
             onRemove={() => removeBlock(b.id)}
+            onTranslate={() => translateBlock(b.id)}
           />
         ))}
         {currentPage && (
@@ -235,13 +259,26 @@ export default function MangaWorkspace() {
           <ArrowLeft className="w-4 h-4" /> {series?.name}
         </button>
         <div className="flex items-center gap-2">
+          {/* baloncuk/metin görünümü (İngilizce kaynak) */}
           <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
-            {LAYOUTS.map((l) => (
-              <button key={l.id} onClick={() => changeDirection(l.id)} className={`p-1.5 rounded ${direction === l.id ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`}>
+            <button onClick={() => setViewMode('bubble')} className={`p-1.5 rounded ${viewMode === 'bubble' ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`} title={t('words.bubbleMode')}>
+              <LayoutGrid className="w-4 h-4" />
+            </button>
+            <button onClick={() => setViewMode('text')} className={`p-1.5 rounded ${viewMode === 'text' ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`} title={t('words.textMode')}>
+              <Type className="w-4 h-4" />
+            </button>
+          </div>
+          {/* yön: PC'de sağ/sol, telefonda alt/üst */}
+          <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-0.5">
+            {(isMobile ? LAYOUTS.filter((l) => l.id === 'top' || l.id === 'bottom') : LAYOUTS.filter((l) => l.id === 'left' || l.id === 'right')).map((l) => (
+              <button key={l.id} onClick={() => changeDirection(l.id)} className={`p-1.5 rounded ${effectiveDir === l.id ? 'bg-white dark:bg-slate-600' : 'text-slate-400'}`}>
                 <l.icon className="w-4 h-4" />
               </button>
             ))}
           </div>
+          <Button size="sm" variant="secondary" onClick={exportTxt} title={t('manga.exportTxt')}>
+            <FileDown className="w-4 h-4" /> <span className="hidden sm:inline">TXT</span>
+          </Button>
           <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={uploadImages} />
           <Button size="sm" variant="secondary" onClick={() => imageInputRef.current?.click()} disabled={busy === 'upload'}>
             <Upload className="w-4 h-4" /> <span className="hidden sm:inline">{t('manga.uploadImages')}</span>

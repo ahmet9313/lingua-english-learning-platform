@@ -53,8 +53,10 @@ export const mangaApi = {
   ocr: (pageId) => http.post(`/manga/pages/${pageId}/ocr`),
   addBlock: (pageId, body) => http.post(`/manga/pages/${pageId}/blocks`, body),
   updateBlock: (id, body) => http.patch(`/manga/blocks/${id}`, body),
+  translateBlock: (id) => http.post(`/manga/blocks/${id}/translate`),
   removeBlock: (id) => http.del(`/manga/blocks/${id}`),
   autosave: (id, body) => http.post(`/manga/series/${id}/autosave`, body),
+  exportTxt: (id) => http.get(`/manga/series/${id}/export`),
 };
 
 export const novelsApi = {
