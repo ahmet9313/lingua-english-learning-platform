@@ -1,6 +1,6 @@
 {
   "name": "lingua-platform",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "İngilizce öğrenme platformu — AI hikaye, dil asistanı, manga & novel çeviri, kelime yönetimi",
   "workspaces": [

@@ -24,7 +24,12 @@
       "Bash(lsof -ti:4000,5173)",
       "Bash(echo \"ports: $\\(lsof -ti:4000,5173)",
       "Bash(git rm *)",
-      "Bash(node -e \"const db=require\\('./server/src/db/connection'\\); const cols=db.prepare\\('PRAGMA table_info\\(users\\)'\\).all\\(\\).map\\(c=>c.name\\); console.log\\('word_view present:', cols.includes\\('word_view'\\)\\);\")"
+      "Bash(node -e \"const db=require\\('./server/src/db/connection'\\); const cols=db.prepare\\('PRAGMA table_info\\(users\\)'\\).all\\(\\).map\\(c=>c.name\\); console.log\\('word_view present:', cols.includes\\('word_view'\\)\\);\")",
+      "Bash(gh --version)",
+      "Bash(gh auth *)",
+      "Bash(command -v gh)",
+      "Bash(git commit -q -m 'chore: sürüm 0.1.0 *)",
+      "Bash(git tag *)"
     ]
   }
 }
