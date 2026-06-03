@@ -66,7 +66,7 @@
   "studio": {
     "title": "Hikaye & Dil Asistanı",
     "subtitle": "Bir hikaye üret, sonra aynı hikaye üzerinde çeviri alıştırması yap",
-    "sourcePlaceholder": "Üretilen hikaye buraya gelir veya kendi metnini yapıştır..."
+    "empty": "Başlamak için yukarıdan bir hikaye üret 👆"
   },
   "stories": {
     "title": "AI Hikaye Üretici",
