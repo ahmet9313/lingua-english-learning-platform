@@ -2,7 +2,7 @@
 
 Bu doküman **ne nerede, nasıl çalışıyor** sorusunu yanıtlar. Hem insan geliştiriciler hem de yapay zekâ ajanları için yazıldı. Yeni dil eklemek, özellik eklemek/çıkarmak veya bir hatayı bulmak istediğinde buradan başla.
 
-> İngilizce öğrenme platformu — full-stack web uygulaması.
+> Lingua — English Learning Platform, full-stack web uygulaması.
 > **Client:** React + Vite + Tailwind + React Router + React Query.
 > **Server:** Node + Express + better-sqlite3 (yerel SQLite).
 > Hem mobil hem masaüstü uyumlu, LAN üzerinden telefondan erişilebilir.
@@ -12,7 +12,7 @@ Bu doküman **ne nerede, nasıl çalışıyor** sorusunu yanıtlar. Hem insan ge
 ## 1. Tepeden Bakış
 
 ```
-projem2/
+lingua-english-learning-platform/
 ├─ package.json        # npm workspaces (client + server), `npm run dev` ikisini başlatır
 ├─ client/             # React arayüz (Vite)
 ├─ server/             # Express API + SQLite

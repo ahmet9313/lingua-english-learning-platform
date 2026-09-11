@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🌍 Lingua — İngilizce Öğrenme Platformu
+# 🌍 Lingua — English Learning Platform
 
 **AI destekli, hepsi bir arada İngilizce öğrenme uygulaması.**
 Kendi hikayeni üret, manga & roman çevir, kelime biriktir, alıştırma yap — hepsi tek yerde, mobil ve masaüstü uyumlu.
@@ -67,7 +67,7 @@ npm start              # server'ı production modda çalıştırır
 ## 📁 Proje Yapısı
 
 ```
-projem2/
+lingua-english-learning-platform/
 ├─ client/        # React arayüz (Vite + Tailwind)
 ├─ server/        # Express API + SQLite
 ├─ docs/          # ARCHITECTURE, API, dil/özellik ekleme rehberleri
