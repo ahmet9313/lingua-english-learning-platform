@@ -1,27 +1,46 @@
-'use strict';
-const path = require('path');
-const dotenv = require('dotenv');
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-// Load .env from server/ or repo root
-dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
-dotenv.config({ path: path.resolve(__dirname, '..', '..', '.env') });
+const serverRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = path.resolve(serverRoot, '..');
 
-const DATA_DIR = path.resolve(__dirname, '..', 'data');
+// .env: server/.env wins over the repo-root .env; real environment wins over both.
+for (const file of [path.join(serverRoot, '.env'), path.join(repoRoot, '.env')]) {
+  if (fs.existsSync(file)) process.loadEnvFile(file);
+}
 
-const config = {
-  port: parseInt(process.env.PORT || '4000', 10),
-  host: process.env.HOST || '0.0.0.0',
-  jwtSecret: process.env.JWT_SECRET || 'dev-insecure-secret-change-me',
-  // 32-byte hex key for AES-256-GCM. Falls back to a derived dev key.
-  encryptionKey: process.env.ENCRYPTION_KEY || '',
-  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
-  dataDir: DATA_DIR,
-  dbPath: path.join(DATA_DIR, 'app.db'),
-  uploadsDir: path.join(DATA_DIR, 'uploads'),
-  avatarsDir: path.join(DATA_DIR, 'uploads', 'avatars'),
-  mangaDir: path.join(DATA_DIR, 'uploads', 'manga'),
-  novelsDir: path.join(DATA_DIR, 'uploads', 'novels'),
-  isDev: process.env.NODE_ENV !== 'production',
+const env = process.env;
+const isProd = env.NODE_ENV === 'production';
+const DEV_SECRET = 'dev-insecure-secret-change-me';
+// DATA_DIR lets you keep the database + uploads outside the repo (deploys, tests).
+const dataDir = env.DATA_DIR ? path.resolve(env.DATA_DIR) : path.join(serverRoot, 'data');
+const uploadsDir = path.join(dataDir, 'uploads');
+
+export const config = {
+  isProd,
+  port: Number.parseInt(env.PORT || '4000', 10),
+  host: env.HOST || '0.0.0.0',
+  jwtSecret: env.JWT_SECRET || DEV_SECRET,
+  encryptionKey: env.ENCRYPTION_KEY || '',
+  /** Only needed when the client is served from another origin (not the Vite proxy / not client/dist). */
+  clientOrigin: env.CLIENT_ORIGIN || '',
+  dataDir,
+  dbPath: path.join(dataDir, 'app.db'),
+  uploadsDir,
+  avatarsDir: path.join(uploadsDir, 'avatars'),
+  mangaDir: path.join(uploadsDir, 'manga'),
+  novelsDir: path.join(uploadsDir, 'novels'),
+  ttsCacheDir: path.join(dataDir, 'cache', 'tts'),
+  clientDist: path.join(repoRoot, 'client', 'dist'),
+  migrationsDir: path.join(serverRoot, 'src', 'db', 'migrations'),
+  seedDir: path.join(serverRoot, 'src', 'seed'),
 };
 
-module.exports = config;
+if (isProd && config.jwtSecret === DEV_SECRET) {
+  throw new Error('JWT_SECRET ayarlanmamış. Üretimde server/.env içinde güçlü bir JWT_SECRET zorunlu (.env.example).');
+}
+
+for (const dir of [config.dataDir, config.avatarsDir, config.mangaDir, config.novelsDir, config.ttsCacheDir]) {
+  fs.mkdirSync(dir, { recursive: true });
+}

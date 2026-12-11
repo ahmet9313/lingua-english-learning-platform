@@ -1,110 +1,75 @@
-# Mimari & Geliştirici Rehberi (ARCHITECTURE)
+# Architecture
 
-Bu doküman **ne nerede, nasıl çalışıyor** sorusunu yanıtlar. Hem insan geliştiriciler hem de yapay zekâ ajanları için yazıldı. Yeni dil eklemek, özellik eklemek/çıkarmak veya bir hatayı bulmak istediğinde buradan başla.
-
-> Lingua — English Learning Platform, full-stack web uygulaması.
-> **Client:** React + Vite + Tailwind + React Router + React Query.
-> **Server:** Node + Express + better-sqlite3 (yerel SQLite).
-> Hem mobil hem masaüstü uyumlu, LAN üzerinden telefondan erişilebilir.
-
----
-
-## 1. Tepeden Bakış
+Lingua is two npm workspaces: a React single-page app (`client/`) and an Express API with a local SQLite database (`server/`). In development Vite serves the client and proxies `/api` and `/uploads` to the server; in production the server serves the built client itself, so everything is one origin and one process.
 
 ```
-lingua-english-learning-platform/
-├─ package.json        # npm workspaces (client + server), `npm run dev` ikisini başlatır
-├─ client/             # React arayüz (Vite)
-├─ server/             # Express API + SQLite
-└─ docs/               # bu dokümanlar
+Browser ──▶ Vite :5173 (dev only) ──proxy /api, /uploads──▶ Express :4000 ──▶ SQLite (server/data/app.db)
+                                                                 ├──▶ uploads on disk (server/data/uploads)
+                                                                 └──▶ AI providers / MyMemory / dictionary / Edge TTS
 ```
 
-İki komut:
-- `npm install` — tüm bağımlılıkları kurar (kök workspace).
-- `npm run dev` — server'ı (`:4000`) ve client'ı (`:5173`) birlikte başlatır. Vite, `/api` ve `/uploads`'u backend'e proxy'ler.
+## Server (`server/src`)
 
-İlk açılışta server otomatik olarak: (1) migration'ları çalıştırır, (2) kelime + söz havuzunu seed'ler. Veritabanı dosyası `server/data/app.db` (gitignore'lu).
+| Folder | Role |
+| --- | --- |
+| `index.js` | Wires the app: security headers (helmet + CSP), compression, JSON body, `/uploads` static files, the `/api` router, and `client/dist` + SPA fallback when a build exists. |
+| `config.js` | Loads `.env`, exposes every path and setting. `DATA_DIR` moves the database and uploads out of the repo. |
+| `db/` | `index.js` opens SQLite (WAL, foreign keys) and exports `sql(text)` (a cache of prepared statements) and `tx(fn)`. `migrate.js` applies `migrations/NNN_*.sql` once each, in order, on every boot. `seed.js` loads the CEFR word list and the quote pool if they are missing. |
+| `http/` | Cross-cutting HTTP pieces: JWT auth, typed errors and the error handler, an in-memory rate limiter for login/register, server-sent events, upload handling. |
+| `lib/` | Pure helpers with no knowledge of Express or the schema: the three AI providers behind one `callAI`, prompt builders, quick translation + dictionary (cached in SQLite), text-to-speech (cached on disk), text splitting and pagination, file text extraction, encryption. |
+| `services/` | Logic used by more than one router: word statuses and saved words, activity log and dashboard numbers, resolving the user's AI key. |
+| `routes/` | One router per feature. Everything except `/api/auth` and `/api/health` requires a bearer token. |
 
----
+### Rules the server follows
 
-## 2. Server (`server/src`)
+- **Ownership on every lookup.** An id from the client is never trusted on its own: manga pages and blocks are found through the user's series, novel parts and blocks through the user's novel, saved words by `user_id`. A foreign id answers 404.
+- **Errors are thrown, not threaded.** Express 5 forwards rejected promises, so handlers throw `fail(status, message)` and one error handler turns that into `{ error }`. Messages are user-facing Turkish.
+- **Aggregates in SQL.** List endpoints return counts in the same statement (no query per row); the dashboard is a handful of statements regardless of how much data there is.
+- **AI calls use the user's own key.** Keys are stored AES-256-GCM encrypted and only a masked form is ever returned. `callAI` hides the provider differences (OpenAI and Gemini over `fetch`, Claude through the official SDK). Model output is parsed defensively (`parseJsonLoose`) and shaped before it is stored or returned.
+- **Long jobs stream.** Page and part translation send progress as server-sent events over the POST response and stop when the client disconnects. Texts are translated in batches, not one request per sentence.
+- **Uploads are inert.** Only raster images (and PDF/EPUB/TXT for novels) are accepted, stored under random names, and served with `nosniff`, a sandboxing CSP and long cache lifetimes.
 
-| Klasör/Dosya | Görevi |
-|---|---|
-| `index.js` | Express bootstrap. Migration + seed çalıştırır, tüm router'ları `/api/*` altına bağlar, `/uploads` statik servis eder. |
-| `config.js` | Ortam değişkenleri, yollar, JWT secret, şifreleme anahtarı. `.env`'den okur. |
-| `db/connection.js` | better-sqlite3 bağlantısı (WAL + foreign_keys). Upload klasörlerini oluşturur. |
-| `db/migrate.js` | `migrations/*.sql` dosyalarını sırayla, idempotent uygular. `_migrations` tablosunda takip eder. |
-| `db/migrations/001_init.sql` | **Tüm veri modeli.** Yeni tablo/kolon için yeni numaralı `.sql` ekle (örn. `003_*.sql`). |
-| `middleware/auth.js` | JWT imzala/doğrula. `authRequired` → `req.user`. |
-| `middleware/error.js` | Merkezi hata yakalama + `asyncH()` async route sarmalayıcı. |
-| `middleware/upload.js` | Multer storage'ları (avatar, manga, novel). Dosyalar **diske** yazılır, DB'ye path. |
-| `lib/aiClients.js` | `callAI({provider,apiKey,model,...})` → OpenAI/Claude/Gemini. Retry + JSON parse helper. |
-| `lib/promptTemplates.js` | Tüm AI prompt'ları tek yerde (hikaye, asistan, manga OCR, blok çeviri, novel bölme). |
-| `lib/translateFree.js` | Ücretsiz çeviri (MyMemory/Google) + sözlük (dictionaryapi.dev). |
-| `lib/ttsEdge.js` | `msedge-tts` ile Edge neural ses üretimi. |
-| `lib/extractText.js` | PDF (`pdf-parse`) / EPUB (`epub2`) / TXT → düz metin. |
-| `lib/paginate.js` | Uzun metni `part_size` karaktere göre parçalara böler. |
-| `lib/crypto.js` | bcrypt (şifre) + AES-256-GCM (API key şifreleme) + maskeleme. |
-| `services/` | İş mantığı / DB sorguları. Önemliler: `vocabService` (kelime/kaydet), `statsService` (dashboard/aktivite), `aiKeys` (kullanıcı anahtarını çöz). |
-| `routes/*.routes.js` | Express router'lar. Domain başına bir dosya. Tam liste için `docs/API.md`. |
-| `seed/` | `words_en.json` (CEFR kelimeler) + `quotes.json` + `run-seed.js`. |
+### Data model (SQLite)
 
-**Akış:** `routes → services → db`. AI gerektiren route'lar `aiKeys.requireAIKey()` ile kullanıcının (şifreli saklanan) anahtarını çözer, `callAI()`'a verir. Anahtar **asla** tarayıcıya dönmez.
+- `users`, `user_api_keys`
+- `words` (seeded CEFR list) · `user_words` (lemma → `learning` / `known` per user; this is what colours words in every text)
+- `saved_items` (+ `box`, `due_at` for spaced repetition) · `saved_sentences` · `saved_item_sentences`
+- `stories` · `assistant_sessions` · `assistant_attempts`
+- `manga_series` → `manga_pages` → `manga_blocks`
+- `novels` → `novel_parts` → `novel_blocks`
+- `practice_progress` · `activity_log` (one row per counted event; streak, study time and weekly numbers are derived from it)
+- `daily_quote`, `daily_quote_pool` · `lookup_cache` (quick translations and dictionary entries)
 
-**İlerleme (%) yayını:** Manga/novel toplu çevirileri SSE (`text/event-stream`) ile `data: {type,percent}` olayları yollar. Client `streamSSE()` (bkz. `client/src/api/http.js`) ile okur.
+## Client (`client/src`)
 
----
+| Folder | Role |
+| --- | --- |
+| `main.jsx`, `router.jsx` | Entry point and the route table. Every page is loaded lazily; `pages/index.js` holds the dynamic imports so navigation links can preload a page on hover. |
+| `pages/` | One file per screen, exporting `Component`. Workspaces (`manga/:id`, `novels/:id`) are marked `immersive`: they fill the viewport and bring their own toolbar. |
+| `components/ui/` | The component kit: `Button`/`IconButton`, `Dialog` (native `<dialog>`, a bottom sheet on phones), `Menu` (Popover API), `feedback` (`toast`, `confirm`, `promptText`), and small pieces in `bits.jsx`. |
+| `components/layout/AppShell.jsx` | Sidebar (collapsible; automatically compact on narrow screens), phone tab bar, focus mode, auth gate, route error screen. |
+| `components/words/` | `WordCanvas` renders any text as selectable words; `WordSheet` is the lookup panel that opens for a selection. |
+| `lib/` | `api.js` (fetch wrapper: token, typed errors, upload progress, SSE), `auth.js`, `queryClient.js`, `wordStatus.js`, `tts.js`, `ui.js` (theme, language, focus mode, reader size), `hooks.js`, `text.js`. |
+| `i18n/` | `tr.json` ships in the main bundle; `en.json` loads on demand. |
+| `styles/app.css` | Design tokens and the few hand-written classes. |
 
-## 3. Client (`client/src`)
+### State
 
-| Klasör | İçerik |
-|---|---|
-| `main.jsx` | Provider zinciri: QueryClient → I18n → Theme → Auth → UI → Router. |
-| `App.jsx` | Route tanımları + `ProtectedRoute` + sayfa başlığı eşlemesi. |
-| `api/http.js` | `fetch` sarmalayıcı (JWT ekler, JSON, hata fırlatır) + `streamSSE`. |
-| `api/endpoints.js` | Tüm API çağrıları domain'lere göre gruplu (authApi, mangaApi, vocabApi...). |
-| `context/` | `AuthContext` (kullanıcı/JWT), `ThemeContext` (dark/light), `UIContext` (nav durumu + focus mode). |
-| `i18n/` | `index.jsx` (`useI18n` + `t()`), `locales/tr.json` & `en.json`. |
-| `hooks/` | `useTTS` (edge+webspeech), `useWordSelection` (drag-seç), `useSplitPane` (oran ayarı), `useAutoSave` (debounce). |
-| `lib/` | `cefr.js` (seviyeler/renkler), `wordStatus.js` (durum renkleri + lemma normalize). |
-| `components/common/` | Button, Modal, ConfirmDialog, LibraryCard, misc (Spinner, SearchBar, CefrBadge, EmptyState). |
-| `components/progress/ProgressBar.jsx` | **Global % bileşeni.** Her sayfada geri bildirim için. |
-| `components/words/` | `WordCanvas` (bubble/text drag-seç), `WordAnalysisModal` (hızlı/sözlük/AI + kaydet), `WordStatusLegend`. |
-| `components/tts/TTSButton.jsx` | Sesli okuma butonu. |
-| `components/layout/` | `AppLayout`, `SideNav` (3 durum), `TopBar`. |
-| `pages/` | Her sayfa: Dashboard, Profile, StoryGenerator, Assistant, manga/, novel/, vocab/, practice/, auth/. |
+- **Server state** is TanStack Query. Screens that edit (manga blocks, novel translations) treat the query cache as their working copy: edits are written into it immediately and saved in the background, so there is no second copy to keep in sync.
+- **Client state** is a handful of tiny external stores (`createStore` / `useStore`): UI preferences, the TTS player, toasts and dialogs. Components subscribe to the slice they read.
+- **Word statuses** live in one shared map (`lib/wordStatus.js`). Every `WordCanvas` on screen registers its lemmas; unknown ones are fetched in a single batched request per tick, and marking a word repaints every canvas at once.
 
-**Çekirdek tekrar kullanım:** `WordCanvas` + `WordAnalysisModal` hikaye, asistan, manga bloğu, novel bloğu ve kelime listesinde aynen kullanılır. Bir kelimeye sürükle-seç → modal açılır → hızlı/sözlük/AI çeviri → "öğreniyorum/biliyorum" ile kaydet.
+### How word selection works
 
-**State:** Sunucu verisi React Query ile (cache + invalidation). Çapraz state Context ile. Manga/novel düzenleme `useAutoSave` (debounce 800-900ms) ile toplu kaydedilir.
+`WordCanvas` attaches one set of pointer listeners to its container. While the pointer moves, the selection highlight is applied directly to the DOM, so dragging never re-renders React. A mouse click or a tap selects one word; a mouse drag, a sideways swipe or a long-press-then-drag selects a phrase; vertical swipes keep scrolling the page. With the keyboard, focus the text, move with the arrow keys, extend with Shift, open with Enter. The canvas reports `(text, sentence)` and `WordSheet` does the rest: quick translation immediately, dictionary and AI analysis on demand, save as learning or known.
 
----
+### Design system
 
-## 4. Kelime Durum Modeli (önemli)
+Colours are semantic CSS variables defined once for light and once for dark (`--bg`, `--surface`, `--fg`, `--muted`, `--accent`, `--learn`, `--known`, `--danger`, …) and exposed to Tailwind as utilities (`bg-surface`, `text-muted`, `bg-accent`, `text-learn-text`, …). Components use only those names, which is why there are almost no `dark:` variants in the markup. Amber always means "learning" and green always means "known". Type is Newsreader (serif) for headings and reading text and Inter for the interface, both self-hosted variable fonts limited to the Latin and Latin Extended ranges.
 
-- `words` tablosu: sabit CEFR sözlüğü (seed).
-- `user_words`: kullanıcı başına `status` = `unseen | learning | known`. Renklendirmeyi besler.
-- `saved_items`: "Kaydedilenler" — `UNIQUE(user, lemma)` → aynı kelime tekrar seçilince **üstüne yazılır**.
-- `saved_sentences` + `saved_item_sentences`: bir kelime birden fazla cümlede geçebilir (many-to-many).
-- Lemma her zaman normalize edilir (lowercase + kenar noktalama temizliği) — hem client (`lib/wordStatus.js`) hem server (`vocabService.normalizeLemma`).
+### Performance notes
 
-Renkler: `client/src/lib/wordStatus.js` (`STATUS_BUBBLE`, `STATUS_TEXT`).
-
----
-
-## 5. Sık Yapılan Değişiklikler
-
-- **Yeni AI sağlayıcı** → `lib/aiClients.js`'e `callX` ekle + `callAI` switch'ine ekle, `001_init.sql`'deki provider CHECK'ini güncelle.
-- **Yeni sayfa** → bkz. `docs/ADDING_A_FEATURE.md`.
-- **Yeni dil** → bkz. `docs/ADDING_A_LANGUAGE.md`.
-- **Kelime listesini büyüt** → `server/seed/words_en.json`'a ekle, DB'yi sil ve yeniden seed et (ya da yeni migration ile ekle).
-- **Tüm endpoint listesi** → `docs/API.md`.
-
----
-
-## 6. Güvenlik Notları
-
-- Şifreler bcrypt ile hash'lenir.
-- API anahtarları AES-256-GCM ile şifreli saklanır (`ENCRYPTION_KEY`), client'a maskeli döner.
-- Üretimde mutlaka `.env` içinde güçlü `JWT_SECRET` ve `ENCRYPTION_KEY` ayarla (`.env.example`'a bak).
+- Each route is its own chunk; framework code and icons are separate long-cached chunks; hashed assets are served `immutable`.
+- Long texts and long lists use `content-visibility: auto`, so off-screen paragraphs and rows cost nothing to lay out.
+- Novel text is fetched one part at a time (the next part is prefetched); lists never carry full text.
+- Quick translations, dictionary entries and short TTS clips are cached on the server; recent audio is also kept in memory in the browser.

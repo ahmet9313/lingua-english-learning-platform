@@ -1,44 +1,38 @@
-# Yeni Dil Ekleme (Arayüz Dili / i18n)
+# Adding a language
 
-Tüm arayüz metinleri JSON dosyalarında. Yeni bir arayüz dili (örn. Almanca) eklemek 3 adım:
+There are two different things called "language" here.
 
-### 1. Locale dosyası oluştur
-`client/src/i18n/locales/de.json` dosyasını oluştur. En kolayı `en.json`'u kopyalayıp değerleri çevirmek. **Anahtarları (key) değiştirme**, sadece değerleri çevir:
+## A. Interface language (menus, buttons, messages)
 
-```json
-{
-  "nav": { "dashboard": "Startseite", "stories": "Geschichten", ... },
-  ...
-}
-```
+1. Copy `client/src/i18n/en.json` to `client/src/i18n/xx.json` and translate the values. Keep the keys and the `{placeholders}` exactly as they are.
+2. Register it in `client/src/i18n/index.js`:
 
-### 2. Kaydet
-`client/src/i18n/index.jsx` içinde:
+   ```js
+   const LOADERS = { en: () => import('./en.json'), xx: () => import('./xx.json') };
+   export const LANGS = [
+     { id: 'tr', label: 'Türkçe' },
+     { id: 'en', label: 'English' },
+     { id: 'xx', label: 'Xxxxx' },
+   ];
+   ```
 
-```js
-import de from './locales/de.json';
-const LOCALES = { tr, en, de };               // ekle
-export const AVAILABLE_LANGS = [
-  { id: 'tr', label: 'Türkçe' },
-  { id: 'en', label: 'English' },
-  { id: 'de', label: 'Deutsch' },              // ekle
-];
-```
+3. Allow the new code on the server: the `ui_language` check in `server/src/routes/profile.js`.
 
-### 3. (Opsiyonel) Profil seçeneği
-`client/src/pages/Profile.jsx` içindeki dil `<select>`'ine yeni `<option>` ekle. TopBar'daki dil butonu sadece TR/EN arasında geçiş yapıyorsa, çoklu dil için orayı da `AVAILABLE_LANGS` üzerinden döngüye çevirebilirsin.
+Turkish is bundled with the app; every other locale is downloaded only when selected. A key that is missing from a locale falls back to Turkish, so a partial translation never shows raw keys.
 
-Bu kadar. `t('nav.dashboard')` çağrıları otomatik yeni dili kullanır. Eksik anahtar olursa İngilizce'ye, o da yoksa anahtarın kendisine düşer (güvenli fallback).
+Error messages produced by the server are Turkish only.
 
----
+## B. The language being learned, or the language it is explained in
 
-## Öğretilen dili değiştirmek (İngilizce → başka)
+The app teaches **English** to **Turkish** speakers, and that pair is assumed in a few places. Changing it means touching:
 
-Şu an platform **İngilizce öğretiyor** (kaynak dil EN, açıklama dili TR). Bunu değiştirmek daha kapsamlı:
+| What | Where |
+| --- | --- |
+| Word list and its meanings | `server/src/seed/words_en.json` (`lemma`, `cefr`, `pos`, `base_meaning_tr`) |
+| Story, grading, analysis, OCR and translation prompts | `server/src/lib/prompts.js` |
+| Quick translation direction (`en|tr`) and the dictionary source | `server/src/lib/translate.js` |
+| Voices offered for text-to-speech | `server/src/lib/tts.js` (`VOICES`) |
+| Sentence splitting locale | `server/src/lib/text.js` (`Intl.Segmenter('en', …)`) |
+| `lang="en"` / `lang="tr"` attributes on reading text and inputs | pages and `components/words/` |
 
-- **Kelime listesi:** `server/seed/words_en.json` → hedef dilin CEFR kelime listesiyle değiştir.
-- **Çeviri yönü:** `server/src/lib/translateFree.js` içindeki `from='en'`, `to='tr'` varsayılanlarını değiştir.
-- **Prompt'lar:** `server/src/lib/promptTemplates.js` içindeki "English" referanslarını güncelle.
-- **TTS sesleri:** `server/src/lib/ttsEdge.js`'deki `VOICES` listesine hedef dil seslerini ekle.
-
-Mimari dil-agnostik tasarlandığı için bu noktalar dışında değişiklik gerekmez.
+Word matching itself is language-neutral (`normalizeLemma` is Unicode-aware), so statuses and saved words work for any script that separates words with spaces.

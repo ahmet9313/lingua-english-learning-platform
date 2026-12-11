@@ -1,89 +1,63 @@
-<div align="center">
+# Lingua — okuyarak İngilizce öğren
 
-# 🌍 Lingua — English Learning Platform
+Yapay zekâ destekli, hepsi bir arada İngilizce öğrenme uygulaması: seviyene göre hikâye üret, manga ve roman çevir, takıldığın kelimeye dokun, kaydet ve aralıklı tekrarla pekiştir. Masaüstü ve telefonda aynı deneyim, açık/koyu tema, Türkçe/İngilizce arayüz.
 
-**AI destekli, hepsi bir arada İngilizce öğrenme uygulaması.**
-Kendi hikayeni üret, manga & roman çevir, kelime biriktir, alıştırma yap — hepsi tek yerde, mobil ve masaüstü uyumlu.
+[Mimari](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Özellik eklemek](docs/ADDING_A_FEATURE.md) · [Dil eklemek](docs/ADDING_A_LANGUAGE.md) · [AGENTS.md](AGENTS.md)
 
-[Özellikler](#-özellikler) · [Hızlı Başlangıç](#-hızlı-başlangıç) · [Mimari](docs/ARCHITECTURE.md) · [API](docs/API.md)
+## Neler yapar
 
-</div>
+| Bölüm | Ne işe yarar |
+| --- | --- |
+| **Anasayfa** | Kaldığın yerden devam kartları, kelime dağarcığı özeti, tekrar bekleyen kelimeler, son 7 günün çalışma grafiği, günlük seri. |
+| **Hikâye Stüdyosu** | A1–C2 seviyesinde, her seferinde farklı bir hikâye üretir. Hikâyeyi Türkçeye çevir; üç farklı tarzdaki "öğretmen" puanlasın, hatalarını tek tek açıklasın. |
+| **Manga** | Sayfa görsellerini yükle, konuşma balonlarını yapay zekâyla metne dök, tek tek ya da toplu çevir. Yeniden boyutlanan bölünmüş panel, otomatik kayıt, `.txt` dışa aktarma. |
+| **Roman** | PDF / EPUB / TXT yükle ya da metin yapıştır. Bölüm bölüm oku; istersen cümle cümle Türkçesiyle yan yana gör. |
+| **Kelime seçimi** | Her metinde bir kelimeye dokun (ya da birkaç kelimenin üzerinden sürükle): anlık çeviri, sözlük, yapay zekâ analizi, sesli okuma. "Öğreniyorum" / "Biliyorum" olarak işaretlediğin kelimeler bütün metinlerde renklenir. |
+| **Kaydedilenler** | İşaretlediğin kelimeler, geçtikleri cümlelerle birlikte. |
+| **Kelime Listesi** | A1–C2 temel kelimeler ve seviye başına ilerleme. |
+| **Alıştırma** | Kelime kartları ve boşluk doldurma; Leitner yöntemiyle aralıklı tekrar (1, 2, 4, 8, 16, 32 gün). |
 
----
+## Hızlı başlangıç
 
-## ✨ Özellikler
-
-- 🔐 **Hesap sistemi** — kayıt, giriş, profil resmi (JWT + bcrypt).
-- 🏠 **Anasayfa panosu** — bildiğin/öğrendiğin/bilmediğin kelime, bu hafta eklenen/öğrenilen, çevrilen manga, okunan roman, giriş serisi, çalışma süresi + **günün İngilizce sözü**.
-- 📖 **AI Hikaye Üretici** — CEFR seviyesi (A1–C2) ve uzunluk seç; her seferinde **farklı** özgün hikaye.
-- 🎓 **Dil Öğrenme Asistanı** — 3 öğretmen kişiliği (motive edici / normal / disiplinli). Kendi çevirini yaz, AI değerlendirsin.
-- 🖼️ **Manga Çeviri** — seri kütüphanesi, görsel yükle, sayfadan baloncuk metni çıkar (AI), blok blok çevir; **panel oranını ve yönünü** (sol/sağ/üst/alt) keyfine göre ayarla; otomatik kayıt, kaldığın sayfadan devam, kütüphanede % kayıt.
-- 📚 **Novel Çeviri & Okuma** — PDF / EPUB / TXT / yapıştır; okuma modu + çeviri modu; ayarlanabilir parça uzunluğu; dağınık PDF'i AI ile tam metne çevir.
-- 🔖 **Kaydedilenler** — kelime seç → öğreniyor/biliyor işaretle; geçtiği cümlelerle birlikte saklanır; aynı kelime üstüne yazılır; AI ile zenginleştir.
-- 🔤 **Kelime Listesi** — A1–C2 tüm kelimeler, baloncuk/metin modu; bildiğin/öğrendiğin kelimeler **farklı renkte**.
-- 🏋️ **Alıştırmalar** — kaydettiğin kelimelerden kelime kartı + boşluk doldurma.
-- 🔊 **Sesli okuma** — Edge-TTS (doğal sesler) + tarayıcı Web Speech yedeği.
-- 🌐 **Çeviri** — ücretsiz hızlı çeviri + sözlük + kendi AI anahtarınla detaylı çeviri.
-- 🎯 **Odak modu** — dağıtıcı panelleri gizle, sadece içeriğe odaklan.
-- 🧭 **Gizlenebilir side nav** (açık / daraltılmış / gizli) — hem mobil hem PC.
-- 🌗 **Açık/koyu tema** · 🇹🇷🇬🇧 **TR/EN arayüz** (tamamı JSON locale).
-
-## 🛠️ Teknoloji
-
-**Frontend:** React · Vite · Tailwind CSS · React Router · React Query · lucide-react
-**Backend:** Node · Express · better-sqlite3 (yerel SQLite) · JWT · multer · msedge-tts
-**AI:** OpenAI / Claude / Gemini (kendi anahtarın) · MyMemory & sözlük (ücretsiz)
-
-## 🚀 Hızlı Başlangıç
-
-Gereksinim: **Node.js 18+**
+Gereksinim: **Node.js 22+**
 
 ```bash
-# 1) Bağımlılıkları kur (kök dizinde)
-npm install
-
-# 2) (Opsiyonel ama önerilir) ortam değişkenleri
-cp .env.example server/.env
-#   JWT_SECRET ve ENCRYPTION_KEY değerlerini güçlü rastgele dizelerle değiştir:
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-# 3) Geliştirme modunda başlat (server :4000 + client :5173 birlikte)
-npm run dev
+npm install                      # kök dizinde: client + server birlikte kurulur
+cp .env.example server/.env      # JWT_SECRET ve ENCRYPTION_KEY değerlerini değiştir
+npm run dev                      # API :4000 + arayüz :5173
 ```
 
-Tarayıcıda **http://localhost:5173** aç. Telefondan erişmek için aynı ağda **http://<bilgisayar-ip>:5173**.
+Tarayıcıda **http://localhost:5173** adresini aç. Aynı ağdaki telefondan `http://<bilgisayar-ip>:5173`.
 
-İlk açılışta veritabanı otomatik oluşturulur ve CEFR kelimeleri + sözler seed'lenir.
+Veritabanı (SQLite) ilk açılışta kendiliğinden oluşur; şema güncellemeleri ve örnek kelime/söz verisi otomatik uygulanır.
 
-### AI özelliklerini açmak
-Hikaye üretimi, asistan değerlendirmesi, manga/novel çevirisi ve detaylı kelime analizi için **Profil → AI API Anahtarları** kısmından bir OpenAI / Claude / Gemini anahtarı gir. (Manga görsel OCR'ı için Gemini önerilir.) Anahtarlar sunucuda **şifreli** saklanır.
+### Yapay zekâ özellikleri
 
-### Üretim derlemesi
+Hikâye üretimi, çeviri değerlendirme, manga metin çıkarma, toplu çeviri ve kelime analizi **kendi API anahtarınla** çalışır: **Profil → AI anahtarları** bölümünden Gemini, Claude ya da OpenAI anahtarı ekle (biri yeterli). Anahtar kaydedilince o anahtarın kullanabildiği modeller listelenir ve istediğini seçebilirsin. Anahtarlar sunucuda AES-256-GCM ile şifrelenir.
+
+Anlık çeviri, sözlük ve sesli okuma anahtar gerektirmez.
+
+### Tek süreç olarak çalıştırma (üretim)
+
 ```bash
-npm run build          # client/dist üretir
-npm start              # server'ı production modda çalıştırır
+npm run build     # client/dist üretir
+npm start         # API + arayüz aynı porttan (:4000) sunulur
 ```
 
-## 📁 Proje Yapısı
+`npm start` üretim kipinde çalışır ve `JWT_SECRET` varsayılan değerde bırakılmışsa başlamaz.
+
+## Teknoloji
+
+- **Arayüz:** React 19, Vite 8, Tailwind CSS 4, React Router 8, TanStack Query 5, lucide-react. Sayfa başına ayrı paket (route-level code splitting), kendi barındırdığımız değişken yazı tipleri.
+- **Sunucu:** Node 22+, Express 5, better-sqlite3 (WAL), JWT, multer, msedge-tts.
+- **Yapay zekâ:** Gemini / Claude (resmî SDK) / OpenAI — kullanıcının kendi anahtarı. MyMemory + Free Dictionary (ücretsiz).
+
+## Klasörler
 
 ```
-lingua-english-learning-platform/
-├─ client/        # React arayüz (Vite + Tailwind)
-├─ server/        # Express API + SQLite
-├─ docs/          # ARCHITECTURE, API, dil/özellik ekleme rehberleri
-└─ package.json   # npm workspaces
+client/   React arayüzü (bkz. docs/ARCHITECTURE.md)
+server/   Express API + SQLite
+docs/     Mimari, API, nasıl-yapılır belgeleri
 ```
 
-Detaylı geliştirici dokümantasyonu: **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**
-Yeni dil eklemek: **[docs/ADDING_A_LANGUAGE.md](docs/ADDING_A_LANGUAGE.md)** ·
-Yeni özellik: **[docs/ADDING_A_FEATURE.md](docs/ADDING_A_FEATURE.md)**
-
-## 📝 Lisans
-
-Kişisel/eğitim amaçlı. İstediğin gibi kullan ve geliştir.
-
----
-
-<div align="center">
-<sub>Modüler, yazılımcı-dostu ve genişletilebilir olacak şekilde tasarlandı — yeni diller ve özellikler kolayca eklenebilir.</sub>
-</div>
+Veriler `server/data/` altında durur (`app.db`, `uploads/`, `cache/`); `DATA_DIR` ile başka bir yere taşınabilir. Yedek almak için bu klasörü kopyalamak yeterlidir.
