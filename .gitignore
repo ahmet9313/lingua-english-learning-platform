@@ -10,6 +10,8 @@ server/data/app.db
 server/data/app.db-shm
 server/data/app.db-wal
 server/data/uploads/
+server/data/cache/
+server/data/backups/
 
 # OS
 .DS_Store

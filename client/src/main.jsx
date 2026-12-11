@@ -1,32 +1,20 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import App from './App';
-import { I18nProvider } from './i18n';
-import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
-import { UIProvider } from './context/UIContext';
-import './styles/index.css';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { RouterProvider } from 'react-router/dom';
+import { FeedbackHost } from './components/ui/feedback.jsx';
+import { initI18n } from './i18n/index.js';
+import { queryClient } from './lib/queryClient.js';
+import { router } from './router.jsx';
+import './styles/app.css';
 
-const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
-});
+await initI18n();
 
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
-        <ThemeProvider>
-          <AuthProvider>
-            <UIProvider>
-              <BrowserRouter>
-                <App />
-              </BrowserRouter>
-            </UIProvider>
-          </AuthProvider>
-        </ThemeProvider>
-      </I18nProvider>
+      <RouterProvider router={router} />
+      <FeedbackHost />
     </QueryClientProvider>
-  </React.StrictMode>
+  </StrictMode>
 );

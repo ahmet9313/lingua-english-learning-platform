@@ -1,49 +1,101 @@
-# Özellik Ekleme / Çıkarma Rehberi
+# Adding a feature
 
-## Yeni bir sayfa eklemek
+A feature is usually one router on the server and one page on the client. The example below adds a "Notes" screen.
 
-Örnek: "Günlük" (journal) sayfası ekleyelim.
+## 1. Database
 
-### Backend (gerekiyorsa)
-1. **Tablo:** `server/src/db/migrations/003_journal.sql` oluştur (yeni numaralı migration). Server açılışta otomatik uygular.
-2. **Route:** `server/src/routes/journal.routes.js` yaz. Mevcut bir route'u (örn. `stories.routes.js`) örnek al. `authRequired` kullan, `asyncH()` ile sar.
-3. **Bağla:** `server/src/index.js`'e `app.use('/api/journal', require('./routes/journal.routes'));` ekle.
+Add a migration; it runs automatically on the next boot. Never edit a migration that has already been applied.
 
-### Frontend
-4. **API:** `client/src/api/endpoints.js`'e `export const journalApi = { list: () => http.get('/journal'), ... }` ekle.
-5. **Sayfa:** `client/src/pages/Journal.jsx` oluştur. React Query (`useQuery`/`useMutation`) ile veriyi çek.
-6. **Route:** `client/src/App.jsx`'e `<Route path="/journal" element={<Journal />} />` + başlık eşlemesine ekle.
-7. **Nav:** `client/src/components/layout/SideNav.jsx`'deki `ITEMS` dizisine `{ to: '/journal', key: 'journal', icon: BookMarked }` ekle.
-8. **i18n:** `tr.json` ve `en.json`'a `nav.journal` ve sayfaya özel anahtarları ekle.
+```sql
+-- server/src/db/migrations/005_notes.sql
+CREATE TABLE notes (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_notes_user ON notes(user_id, id DESC);
+```
 
-## Bir özelliği kaldırmak
+## 2. Router
 
-1. `SideNav.jsx` `ITEMS`'ten çıkar (menüden gizler).
-2. `App.jsx`'ten route'u sil.
-3. İlgili `pages/` dosyalarını sil.
-4. Backend route'unu `index.js`'ten kaldır ve `routes/` dosyasını sil (veri tablolarını silmek istersen migration ekle; korumak istersen bırak).
+```js
+// server/src/routes/notes.js
+import { Router } from 'express';
+import { sql } from '../db/index.js';
+import { fail, must, toId } from '../http/errors.js';
 
-Modüler yapı sayesinde bir özelliği kaldırmak diğerlerini etkilemez.
+const router = Router();
 
-## Tekrar kullanılabilir parçalar (yeniden icat etme!)
+router.get('/', (req, res) => {
+  res.json({ notes: sql('SELECT id, body, created_at FROM notes WHERE user_id = ? ORDER BY id DESC').all(req.user.id) });
+});
 
-| İhtiyaç | Kullan |
-|---|---|
-| Kelime sürükle-seç + renklendirme | `components/words/WordCanvas` |
-| Kelime analizi + kaydet modalı | `components/words/WordAnalysisModal` |
-| Yüzde ilerleme çubuğu | `components/progress/ProgressBar` |
-| Sesli okuma | `components/tts/TTSButton` veya `hooks/useTTS` |
-| Silme onayı ("emin misin?") | `components/common/ConfirmDialog` |
-| Kütüphane kartı (kapak + ilerleme + sil) | `components/common/LibraryCard` |
-| Ayarlanabilir bölünmüş panel | `hooks/useSplitPane` |
-| Otomatik kayıt (debounce) | `hooks/useAutoSave` |
-| AI çağrısı (server) | `lib/aiClients.callAI` + `services/aiKeys.requireAIKey` |
-| SSE ilerleme yayını (server→client) | server'da `res.write('data: ...')`, client'ta `streamSSE` |
+router.post('/', (req, res) => {
+  const body = String(req.body.body || '').trim().slice(0, 5000);
+  if (!body) throw fail(400, 'Not boş olamaz');
+  const info = sql('INSERT INTO notes (user_id, body) VALUES (?, ?)').run(req.user.id, body);
+  res.status(201).json({ note: sql('SELECT id, body, created_at FROM notes WHERE id = ?').get(info.lastInsertRowid) });
+});
 
-## Yeni AI sağlayıcı eklemek
+router.delete('/:id', (req, res) => {
+  // Always scope by user: an id alone is never enough.
+  must(sql('SELECT id FROM notes WHERE id = ? AND user_id = ?').get(toId(req.params.id), req.user.id));
+  sql('DELETE FROM notes WHERE id = ?').run(toId(req.params.id));
+  res.json({ ok: true });
+});
 
-`server/src/lib/aiClients.js`:
-1. `callX({apiKey, model, system, prompt, json})` fonksiyonu yaz (mevcut `callOpenAI`'ı örnek al).
-2. `callAI` switch'ine `case 'x': return callX(o);` ekle.
-3. `001_init.sql`'deki `user_api_keys.provider` CHECK listesine `'x'` ekle (yeni migration ile).
-4. `client/src/pages/Profile.jsx`'deki `PROVIDERS` dizisine ekle.
+export default router;
+```
+
+Mount it in `server/src/index.js` next to the other routers (after `authRequired`):
+
+```js
+api.use('/notes', notesRoutes);
+```
+
+Need AI? `const cred = requireAIKey(req.user.id)` then `callAI({ ...cred, system, prompt, json: true })`, with the prompt builder in `lib/prompts.js`. A job that takes more than a few seconds should stream progress with `openSSE` (see `routes/novels.js`).
+
+## 3. Page
+
+```jsx
+// client/src/pages/Notes.jsx
+import { useQuery } from '@tanstack/react-query';
+import { ErrorState, Page, Skeleton } from '../components/ui/bits.jsx';
+import { useT } from '../i18n/index.js';
+import { api } from '../lib/api.js';
+import { useDocumentTitle } from '../lib/hooks.js';
+
+export function Component() {
+  const t = useT();
+  const query = useQuery({ queryKey: ['notes'], queryFn: () => api.get('/notes') });
+  useDocumentTitle(t('notes.title'));
+  return (
+    <Page title={t('notes.title')}>
+      {query.isPending ? <Skeleton className="h-40" /> : query.isError ? <ErrorState error={query.error} onRetry={query.refetch} /> : (
+        <ul className="card divide-y divide-line">
+          {query.data.notes.map((note) => <li key={note.id} className="p-4">{note.body}</li>)}
+        </ul>
+      )}
+    </Page>
+  );
+}
+```
+
+Register it in three places:
+
+1. `client/src/pages/index.js` — `notes: () => import('./Notes.jsx')`
+2. `client/src/router.jsx` — `{ path: 'notes', lazy: pages.notes }`
+3. `client/src/components/layout/AppShell.jsx` — an entry in `NAV` (`{ to: '/notes', key: 'notes', icon: …, chunk: 'notes' }`)
+
+## 4. Strings
+
+Add `nav.notes` and the `notes.*` keys to **both** `client/src/i18n/tr.json` and `en.json`.
+
+## Checklist
+
+- Every query is scoped to `req.user.id`.
+- Inputs are trimmed, length-limited and validated; failures `throw fail(…)` with a Turkish message.
+- Loading, empty and error states exist; destructive actions ask with `confirm({ danger: true })`.
+- Works with the keyboard alone, at 390 px wide, and in both themes.
+- No hard-coded text, no raw colours, no `dangerouslySetInnerHTML`.
