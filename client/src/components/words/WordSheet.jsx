@@ -238,7 +238,8 @@ function SheetBody({ text, sentence, sourceType, sourceRef, onClose }) {
         )}
       </div>
 
-      <div className="sticky bottom-0 -mx-5 -mb-5 flex gap-2 border-t border-line bg-surface px-5 py-3 sm:-mx-6 sm:px-6">
+      {/* -bottom-5 cancels the scroll area's bottom padding, which sticky offsets are measured inside */}
+      <div className="sticky -bottom-5 -mx-5 -mb-5 flex gap-2 border-t border-line bg-surface px-5 py-3 sm:-mx-6 sm:px-6">
         <Button variant="learn" className="flex-1" loading={saving === 'learning'} disabled={!!saving} onClick={() => save('learning')}>
           {saving !== 'learning' && <GraduationCap aria-hidden />}
           {t('sheet.learning')}
